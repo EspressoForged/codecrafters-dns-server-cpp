@@ -15,7 +15,6 @@ public:
 };
 
 // A handler that performs forwarding to an upstream resolver.
-// This is the implementation for the final test case.
 class ForwardingHandler : public IQueryHandler {
 public:
     ForwardingHandler(const std::string& address, const std::string& port);
@@ -26,8 +25,7 @@ private:
 };
 
 
-// A handler that provides the static or mimicked responses required
-// to pass the first 6 test stages.
+// A handler that provides the static or mimicked responses.
 class StagedResponseHandler : public IQueryHandler {
 public:
     DnsMessage handle_query(const DnsMessage& query) override;

@@ -3,6 +3,9 @@
 #include <cstdint>
 #include <span>
 #include <optional>
+#include <vector>
+#include <bit> // For std::endian
+#include <algorithm> // For std::copy with C++23 std::byteswap
 
 namespace Utility {
 
@@ -11,8 +14,13 @@ inline std::optional<uint16_t> read_u16(std::span<const std::byte> buffer, size_
     if (offset + 2 > buffer.size()) {
         return std::nullopt;
     }
-    uint16_t value = (static_cast<uint16_t>(buffer[offset]) << 8) | static_cast<uint16_t>(buffer[offset + 1]);
+    uint16_t value;
+    std::copy_n(buffer.begin() + offset, 2, reinterpret_cast<std::byte*>(&value));
     offset += 2;
+
+    if (std::endian::native == std::endian::little) {
+        return std::byteswap(value);
+    }
     return value;
 }
 
@@ -21,26 +29,28 @@ inline std::optional<uint32_t> read_u32(std::span<const std::byte> buffer, size_
     if (offset + 4 > buffer.size()) {
         return std::nullopt;
     }
-    uint32_t value = (static_cast<uint32_t>(buffer[offset]) << 24) |
-                     (static_cast<uint32_t>(buffer[offset + 1]) << 16) |
-                     (static_cast<uint32_t>(buffer[offset + 2]) << 8) |
-                      static_cast<uint32_t>(buffer[offset + 3]);
+    uint32_t value;
+    std::copy_n(buffer.begin() + offset, 4, reinterpret_cast<std::byte*>(&value));
     offset += 4;
+
+    if (std::endian::native == std::endian::little) {
+        return std::byteswap(value);
+    }
     return value;
 }
 
-// Writes a 16-bit integer to the buffer in big-endian format.
+// Writes a 16-bit integer to the buffer in big-endian (network) format.
 inline void write_u16(std::vector<std::byte>& buffer, uint16_t value) {
-    buffer.push_back(static_cast<std::byte>((value >> 8) & 0xFF));
-    buffer.push_back(static_cast<std::byte>(value & 0xFF));
+    uint16_t network_value = (std::endian::native == std::endian::little) ? std::byteswap(value) : value;
+    const std::byte* bytes = reinterpret_cast<const std::byte*>(&network_value);
+    buffer.insert(buffer.end(), bytes, bytes + sizeof(uint16_t));
 }
 
-// Writes a 32-bit integer to the buffer in big-endian format.
+// Writes a 32-bit integer to the buffer in big-endian (network) format.
 inline void write_u32(std::vector<std::byte>& buffer, uint32_t value) {
-    buffer.push_back(static_cast<std::byte>((value >> 24) & 0xFF));
-    buffer.push_back(static_cast<std::byte>((value >> 16) & 0xFF));
-    buffer.push_back(static_cast<std::byte>((value >> 8) & 0xFF));
-    buffer.push_back(static_cast<std::byte>(value & 0xFF));
+    uint32_t network_value = (std::endian::native == std::endian::little) ? std::byteswap(value) : value;
+    const std::byte* bytes = reinterpret_cast<const std::byte*>(&network_value);
+    buffer.insert(buffer.end(), bytes, bytes + sizeof(uint32_t));
 }
 
 } // namespace Utility
