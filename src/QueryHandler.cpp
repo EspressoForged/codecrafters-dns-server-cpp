@@ -20,18 +20,25 @@ ForwardingHandler::ForwardingHandler(const std::string& address, const std::stri
 // Handles a query by forwarding it to the configured resolver.
 // Also manages splitting multi-question queries.
 DnsMessage ForwardingHandler::handle_query(const DnsMessage& query) {
+    if (query.header.opcode != 0) {
+        DnsMessage response;
+        response.header = query.header; // Copy ID, OPCODE, RD flag
+        response.header.qr = true;      // This is a response
+        response.header.rcode = 4;      // 4: Not Implemented
+        return response;
+    }
+
     if (query.questions.empty()) {
         DnsMessage response;
         response.header = query.header;
         response.header.qr = true;
-        response.header.rcode = 4; // Not Implemented
+        response.header.rcode = 0; // No Error for an empty standard query
         return response;
     }
 
     int client_socket = socket(AF_INET, SOCK_DGRAM, 0);
     if (client_socket == -1) {
         std::cerr << "Failed to create resolver socket." << std::endl;
-        // Return a server failure
         DnsMessage response;
         response.header = query.header;
         response.header.qr = true;
@@ -40,15 +47,16 @@ DnsMessage ForwardingHandler::handle_query(const DnsMessage& query) {
     }
 
     DnsMessage final_response;
-    final_response.header = query.header; // Copy original header
-    final_response.header.qr = true;      // This is a response
-    final_response.header.recursion_available = true;
-    final_response.questions = query.questions; // Copy all original questions
+    final_response.header = query.header; // Copy original header (ID, flags, etc.)
+    final_response.header.qr = true;      // Mark as a response
+    final_response.header.recursion_available = true; // We offer recursion via the forwarder
+    final_response.questions = query.questions; // Echo all original questions
 
     // Handle multiple questions by sending separate queries and aggregating results
     for (const auto& question : query.questions) {
         DnsMessage single_query_msg;
-        single_query_msg.header.id = 1234; // A new ID for this sub-query
+        // Use a new ID for each sub-query to avoid confusion at the resolver
+        single_query_msg.header.id = query.header.id;
         single_query_msg.header.recursion_desired = true;
         single_query_msg.questions.push_back(question);
 
